@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createOrGetUser, getUserByEmail } from '@/lib/user-service'
+import { createOrGetUser, getUserByEmail, updateUserWalletAddress } from '@/lib/user-service'
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,8 +15,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ user: null })
     }
     
-    const { private_key, ...safeUser } = user
-    return NextResponse.json({ user: safeUser })
+    return NextResponse.json({ user })
   } catch (error) {
     console.error('User fetch error:', error)
     return NextResponse.json({ error: 'Failed to fetch user' }, { status: 500 })
@@ -32,10 +31,25 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await createOrGetUser(supabaseUser)
-    const { private_key, ...safeUser } = user
-    return NextResponse.json({ user: safeUser })
+    return NextResponse.json({ user })
   } catch (error) {
     console.error('User creation error:', error)
     return NextResponse.json({ error: 'Failed to create user' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const { email, walletAddress } = await request.json()
+    
+    if (!email || !walletAddress) {
+      return NextResponse.json({ error: 'Email and wallet address required' }, { status: 400 })
+    }
+
+    const user = await updateUserWalletAddress(email, walletAddress)
+    return NextResponse.json({ user })
+  } catch (error) {
+    console.error('Wallet update error:', error)
+    return NextResponse.json({ error: 'Failed to update wallet address' }, { status: 500 })
   }
 }

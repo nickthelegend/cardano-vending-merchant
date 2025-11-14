@@ -9,15 +9,14 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String?
-  avatar_url   String?
-  private_key  String
-  wallet_address String @unique
-  created_at   DateTime @default(now())
-  updated_at   DateTime @updatedAt
-  machines     Machine[]
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String?
+  avatar_url     String?
+  wallet_address String?  @unique
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+  machines       Machine[]
 
   @@map("users")
 }
