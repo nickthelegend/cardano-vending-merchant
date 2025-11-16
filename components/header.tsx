@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { AuthModal } from "./auth-modal"
+import { ConnectWalletButton } from "./connect-wallet"
 import { supabase } from "@/lib/supabase"
 import type { User } from "@supabase/supabase-js"
 import {
@@ -128,7 +129,7 @@ export function Header() {
         <div className="container flex h-16 items-center justify-between">
           <Link href="/" className="flex items-center space-x-2">
             <div className="h-8 w-8 rounded-full bg-gradient-to-r from-blue-600 to-purple-600" />
-            <span className="text-xl font-bold">Algorandi</span>
+            <span className="text-xl font-bold">Cardano Vending</span>
           </Link>
 
           <nav className="hidden md:flex items-center space-x-6">
@@ -152,7 +153,7 @@ export function Header() {
                         {dbUser.wallet_address?.slice(0, 8)}...{dbUser.wallet_address?.slice(-6)}
                       </div>
                       <div className="font-medium">
-                        {walletBalance !== null ? `${walletBalance.toFixed(2)} ALGO` : 'Loading...'}
+                        {walletBalance !== null ? `${walletBalance.toFixed(2)} ADA` : 'Loading...'}
                       </div>
                     </div>
                   </div>
@@ -180,7 +181,7 @@ export function Header() {
                               {dbUser.wallet_address?.slice(0, 12)}...{dbUser.wallet_address?.slice(-8)}
                             </p>
                             <p className="text-xs font-medium text-green-600">
-                              {walletBalance !== null ? `${walletBalance.toFixed(4)} ALGO` : 'Loading balance...'}
+                              {walletBalance !== null ? `${walletBalance.toFixed(4)} ADA` : 'Loading balance...'}
                             </p>
                           </>
                         )}
@@ -208,7 +209,10 @@ export function Header() {
                 </DropdownMenu>
               </>
             ) : (
-              <Button onClick={() => setIsAuthModalOpen(true)}>Login</Button>
+              <div className="flex items-center gap-2">
+                <Button onClick={() => setIsAuthModalOpen(true)}>Login</Button>
+                <ConnectWalletButton />
+              </div>
             )}
           </div>
         </div>

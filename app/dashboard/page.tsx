@@ -152,7 +152,7 @@ export default function DashboardPage() {
                 <div className="space-y-4 py-4">
                   <div>
                     <label className="text-sm font-medium text-gray-300 mb-2 block">
-                      Product Price (ALGO)
+                      Product Price (ADA)
                     </label>
                     <input
                       type="number"
@@ -191,7 +191,7 @@ export default function DashboardPage() {
                 </div>
                 <h3 className="text-xl font-semibold text-white mb-2">No vending machines yet</h3>
                 <p className="text-gray-400 mb-6 text-center max-w-md">
-                  Create your first vending machine to start accepting ALGO payments
+                  Create your first vending machine to start accepting ADA payments
                 </p>
                 <Button className="bg-emerald-500 hover:bg-emerald-400" onClick={() => setIsCreateModalOpen(true)}>
                   <Plus className="w-4 h-4 mr-2" />
@@ -212,7 +212,7 @@ export default function DashboardPage() {
                       <div>
                         <CardTitle className="text-white">Machine #{machine.id.slice(-8)}</CardTitle>
                         <CardDescription className="text-gray-400">
-                          Created {new Date(machine.created_at).toLocaleDateString()} • {machine.price} ALGO
+                          Created {new Date(machine.created_at).toLocaleDateString()} • {machine.price} ADA
                         </CardDescription>
                       </div>
                     </div>
