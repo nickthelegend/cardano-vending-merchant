@@ -89,7 +89,7 @@ const { connected, wallet } = useWallet()
         </div>
       )}
 
-      <div className="flex items-center">
+      <div className="flex items-center" style={{ zIndex: 9999 }}>
         <CardanoWallet 
         persist={true} 
         web3Services={{
@@ -98,7 +98,7 @@ const { connected, wallet } = useWallet()
           submitter: provider,
           projectId: "15055c39-31c2-41d4-9c08-17efcd51e948"
         }}
-        isDark={true}
+        isDark={false}
         showDownload={false}
       />
       </div>
