@@ -38,13 +38,14 @@ export function HeroSection() {
               transition={{ delay: 0.6, duration: 0.8 }}
               className="flex flex-col sm:flex-row gap-4 justify-center mb-12"
             >
-              <Button
-                className="bg-emerald-500 hover:bg-emerald-400 text-white px-8 py-4 text-lg"
-                onClick={() => setIsAuthModalOpen(true)}
-              >
-                <Wallet className="w-5 h-5 mr-2" />
-                Login with Google
-              </Button>
+              <div className="text-center">
+                <p className="text-lg text-gray-300 mb-2">
+                  Connect your Cardano wallet to get started
+                </p>
+                <p className="text-sm text-gray-400">
+                  Look at the top right of the screen to connect your wallet
+                </p>
+              </div>
             </motion.div>
           </motion.div>
 
@@ -68,9 +69,9 @@ export function HeroSection() {
               <div className="w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Wallet className="w-8 h-8 text-yellow-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-2">2. Accept ALGO Payments</h3>
+              <h3 className="text-xl font-bold text-white mb-2">2. Accept ADA Payments</h3>
               <p className="text-gray-400">
-                Customers deposit ALGO to purchase items from your vending machine automatically
+                Customers deposit ADA to purchase items from your vending machine automatically
               </p>
             </div>
 
@@ -80,7 +81,7 @@ export function HeroSection() {
               </div>
               <h3 className="text-xl font-bold text-white mb-2">3. Withdraw Funds</h3>
               <p className="text-gray-400">
-                Easily withdraw accumulated ALGO from your vending machines to your wallet
+                Easily withdraw accumulated ADA from your vending machines to your wallet
               </p>
             </div>
           </motion.div>

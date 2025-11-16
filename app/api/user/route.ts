@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createOrGetUser, getUserByEmail, updateUserWalletAddress } from '@/lib/user-service'
+import { supabase } from '@/lib/supabase'
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,10 +10,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Email required' }, { status: 400 })
     }
 
-    const user = await getUserByEmail(email)
-    if (!user) {
-      return NextResponse.json({ user: null })
-    }
+    const { data: user } = await supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single()
     
     return NextResponse.json({ user })
   } catch (error) {
@@ -24,13 +25,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { user: supabaseUser } = await request.json()
+    const { user: userData } = await request.json()
     
-    if (!supabaseUser) {
+    if (!userData) {
       return NextResponse.json({ error: 'User data required' }, { status: 400 })
     }
 
-    const user = await createOrGetUser(supabaseUser)
+    const { data: user, error } = await supabase
+      .from('users')
+      .upsert({
+        email: userData.email,
+        name: userData.user_metadata?.full_name || null,
+        avatar_url: userData.user_metadata?.avatar_url || null,
+        wallet_address: userData.user_metadata?.wallet_address || null
+      })
+      .select()
+      .single()
+
+    if (error) throw error
     return NextResponse.json({ user })
   } catch (error) {
     console.error('User creation error:', error)
@@ -46,7 +58,16 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Email and wallet address required' }, { status: 400 })
     }
 
-    const user = await updateUserWalletAddress(email, walletAddress)
+    const { data: user, error } = await supabase
+      .from('users')
+      .upsert({
+        email,
+        wallet_address: walletAddress
+      })
+      .select()
+      .single()
+
+    if (error) throw error
     return NextResponse.json({ user })
   } catch (error) {
     console.error('Wallet update error:', error)

@@ -50,11 +50,11 @@ const { connected, wallet } = useWallet()
           />
         </div>
         <motion.h1
-          className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent"
+          className="text-xl font-bold text-white"
           whileHover={{ scale: 1.05 }}
           transition={{ type: "spring", stiffness: 400, damping: 10 }}
         >
-          VendChain
+          HydrationMerchent
         </motion.h1>
       </Link>
 
@@ -69,14 +69,17 @@ const { connected, wallet } = useWallet()
             Home
           </Link>
           {connected && (
-            <Link
-              href="/pay"
-              className={`text-sm font-medium transition-colors hover:text-primary ${
-                pathname.startsWith("/pay") ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              Pay
-            </Link>
+            <>
+              <Link
+                href="/dashboard"
+                className={`text-sm font-medium transition-colors hover:text-primary ${
+                  pathname === "/dashboard" ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                Machines
+              </Link>
+              
+            </>
           )}
           <Link
             href="/about"
@@ -98,7 +101,7 @@ const { connected, wallet } = useWallet()
           submitter: provider,
           projectId: "15055c39-31c2-41d4-9c08-17efcd51e948"
         }}
-        isDark={false}
+        isDark={true}
         showDownload={false}
       />
       </div>

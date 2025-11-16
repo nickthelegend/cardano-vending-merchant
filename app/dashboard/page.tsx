@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { supabase } from "@/lib/supabase"
-import type { User } from "@supabase/supabase-js"
+import { useWallet } from "@meshsdk/react"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -27,7 +26,8 @@ interface Machine {
 }
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<User | null>(null)
+  const { connected, wallet } = useWallet()
+  const [walletAddress, setWalletAddress] = useState<string | null>(null)
   const [dbUser, setDbUser] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [machines, setMachines] = useState<Machine[]>([])
@@ -38,66 +38,65 @@ export default function DashboardPage() {
   const router = useRouter()
 
   useEffect(() => {
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-
-      if (!session) {
+    const checkWallet = async () => {
+      if (!connected) {
         router.push("/")
         return
       }
 
-      setUser(session.user)
-      
-      // Get user from database
-      let userResponse = await fetch(`/api/user?email=${session.user.email}`)
-      let userData = await userResponse.json()
-      
-      if (!userData.user) {
-        // Create user only if doesn't exist
-        userResponse = await fetch('/api/user', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user: session.user })
-        })
-        userData = await userResponse.json()
-      }
-      
-      setDbUser(userData.user)
+      if (wallet && connected && !walletAddress) {
+        try {
+          const addresses = await wallet.getUsedAddresses()
+          if (addresses.length > 0) {
+            setWalletAddress(addresses[0])
+            
+            setDbUser({ wallet_address: addresses[0] })
 
-      // Load machines
-      const machinesResponse = await fetch(`/api/machines?ownerId=${userData.user.id}`)
-      const machinesData = await machinesResponse.json()
-      setMachines(machinesData.machines || [])
+            // Load machines
+            const machinesResponse = await fetch(`/api/create/machine?walletAddress=${addresses[0]}`)
+            const machinesData = await machinesResponse.json()
+            setMachines(machinesData.machines || [])
+          }
+        } catch (error) {
+          console.error('Error getting wallet address:', error)
+        }
+      }
       
       setLoading(false)
     }
 
-    checkUser()
-  }, [router])
+    checkWallet()
+  }, [connected, wallet, walletAddress, router])
 
   const handleCreateMachine = async () => {
-    if (!dbUser) return
+    if (!walletAddress) {
+      toast.error("Wallet not connected")
+      return
+    }
 
     setIsCreating(true)
     try {
-      const response = await fetch('/api/machines', {
+      console.log('Creating machine with wallet:', walletAddress)
+      const response = await fetch('/api/create/machine', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ownerId: dbUser.id, price: parseFloat(price) || 0.0 })
+        body: JSON.stringify({ walletAddress, price: parseFloat(price) || 0.0 })
       })
       
       const data = await response.json()
+      console.log('Response:', data)
       
       if (response.ok) {
         setMachines([data.machine, ...machines])
-        toast.success("Smart contract deployed successfully!")
+        toast.success("Machine created successfully!")
         setIsCreateModalOpen(false)
         setPrice('')
       } else {
-        toast.error(data.error || "Failed to deploy smart contract")
+        toast.error(data.error || "Failed to create machine")
       }
     } catch (error) {
-      toast.error("Failed to deploy smart contract")
+      console.error('Error:', error)
+      toast.error("Failed to create machine")
     } finally {
       setIsCreating(false)
     }
