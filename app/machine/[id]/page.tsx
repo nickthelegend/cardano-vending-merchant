@@ -37,15 +37,20 @@ export default function MachinePage() {
         const response = await fetch(`/api/machines/${params.id}`)
         const data = await response.json()
         
-        if (response.ok) {
+        console.log('Machine API response:', data)
+        
+        if (response.ok && data.machine) {
+          console.log('Machine data:', data.machine)
           setMachine(data.machine)
           // Fetch contract balance after machine data is loaded
           await fetchContractBalance(data.machine.machine_contract_address)
         } else {
+          console.error('Machine not found or invalid response:', data)
           toast.error("Machine not found")
           router.push("/dashboard")
         }
       } catch (error) {
+        console.error('Error fetching machine:', error)
         toast.error("Failed to load machine")
         router.push("/dashboard")
       } finally {
@@ -242,29 +247,31 @@ export default function MachinePage() {
               <CardContent className="space-y-4">
                 <div>
                   <label className="text-gray-400 text-sm font-medium">Owner</label>
-                  <p className="text-white mt-1">{machine.owner.name || machine.owner.email}</p>
+                  <p className="text-white mt-1">{machine.owner?.name || machine.owner?.email || 'Unknown'}</p>
                 </div>
 
-                <div>
-                  <label className="text-gray-400 text-sm font-medium">Wallet Address</label>
-                  <div className="flex items-center gap-2 mt-1">
-                    <code className="flex-1 bg-gray-900/50 px-3 py-2 rounded text-sm text-gray-300 font-mono">
-                      {machine.owner.wallet_address}
-                    </code>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="border-gray-700 hover:bg-gray-800 bg-transparent"
-                      onClick={() => handleCopy(machine.owner.wallet_address, "Wallet Address")}
-                    >
-                      {copiedField === "Wallet Address" ? (
-                        <Check className="w-4 h-4 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </Button>
+                {machine.owner?.wallet_address && (
+                  <div>
+                    <label className="text-gray-400 text-sm font-medium">Wallet Address</label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <code className="flex-1 bg-gray-900/50 px-3 py-2 rounded text-sm text-gray-300 font-mono">
+                        {machine.owner.wallet_address}
+                      </code>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="border-gray-700 hover:bg-gray-800 bg-transparent"
+                        onClick={() => handleCopy(machine.owner.wallet_address, "Wallet Address")}
+                      >
+                        {copiedField === "Wallet Address" ? (
+                          <Check className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                )}
               </CardContent>
             </Card>
           </div>

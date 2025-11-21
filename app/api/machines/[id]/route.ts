@@ -1,26 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
+import { supabase } from '@/lib/supabase'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const machine = await prisma.machine.findUnique({
-      where: { id: params.id },
-      include: {
-        owner: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            wallet_address: true
-          }
-        }
-      }
-    })
+    const { data: machine, error } = await supabase
+      .from('machines')
+      .select(`
+        *,
+        users!machines_owner_id_fkey (
+          id,
+          email,
+          name,
+          wallet_address
+        )
+      `)
+      .eq('id', params.id)
+      .single()
 
-    if (!machine) {
+    if (error || !machine) {
       return NextResponse.json({ error: 'Machine not found' }, { status: 404 })
     }
 
