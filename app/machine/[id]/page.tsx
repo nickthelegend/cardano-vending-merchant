@@ -1,13 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, Copy, Check } from "lucide-react"
+import { ArrowLeft, Copy, Check, Loader2, AlertCircle, Activity } from "lucide-react"
 import { toast } from "sonner"
 import algosdk, { getApplicationAddress } from 'algosdk'
+
+type HeadState = 'idle' | 'initializing' | 'open' | 'closing' | 'closed' | 'fanout'
 
 interface Machine {
   id: string
@@ -30,6 +32,11 @@ export default function MachinePage() {
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [contractBalance, setContractBalance] = useState<number | null>(null)
   const [balanceLoading, setBalanceLoading] = useState(false)
+  
+  // Hydra head state management
+  const [headState, setHeadState] = useState<HeadState>('idle')
+  const [processing, setProcessing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const fetchMachine = async () => {
@@ -86,6 +93,185 @@ export default function MachinePage() {
       setBalanceLoading(false)
     }
   }
+
+  const closeHead = useCallback(async () => {
+    // Validate wallet connection
+    if (!machine?.owner?.wallet_address) {
+      setError('Wallet connection required. Please connect your wallet to close the head.')
+      toast.error('Wallet connection required')
+      return
+    }
+
+    // Clear any previous errors
+    setError(null)
+    setProcessing(true)
+
+    const HYDRA_NODE_URL = 'ws://209.38.126.165:4001'
+    const TIMEOUT_MS = 10000
+
+    let ws: WebSocket | null = null
+    let timeoutId: NodeJS.Timeout | null = null
+
+    try {
+      // Create WebSocket connection
+      ws = new WebSocket(HYDRA_NODE_URL)
+
+      // Set up timeout
+      timeoutId = setTimeout(() => {
+        if (ws && ws.readyState !== WebSocket.CLOSED) {
+          ws.close()
+          setError('Operation timed out after 10 seconds')
+          toast.error('Operation timed out')
+          setProcessing(false)
+          console.error('Close head operation timed out')
+        }
+      }, TIMEOUT_MS)
+
+      // Handle WebSocket open event
+      ws.onopen = () => {
+        console.log('WebSocket connection established')
+        if (ws) {
+          // Send Close message
+          const closeMessage = { tag: 'Close' }
+          ws.send(JSON.stringify(closeMessage))
+          console.log('Close message sent:', closeMessage)
+          
+          // Update head state to 'closing'
+          setHeadState('closing')
+          toast.success('Close head request sent successfully')
+          
+          // Clean up
+          if (timeoutId) clearTimeout(timeoutId)
+          setProcessing(false)
+          ws.close()
+        }
+      }
+
+      // Handle WebSocket error event
+      ws.onerror = (event) => {
+        console.error('WebSocket error:', event)
+        setError('Failed to connect to Hydra node')
+        toast.error('Connection failed')
+        setProcessing(false)
+        if (timeoutId) clearTimeout(timeoutId)
+      }
+
+      // Handle WebSocket close event
+      ws.onclose = (event) => {
+        console.log('WebSocket connection closed:', event.code, event.reason)
+        if (timeoutId) clearTimeout(timeoutId)
+        
+        // Handle unexpected closures
+        if (!event.wasClean && processing) {
+          console.error('WebSocket closed unexpectedly')
+          setError('Connection closed unexpectedly')
+          toast.error('Connection closed unexpectedly')
+          setProcessing(false)
+        }
+      }
+
+    } catch (err) {
+      console.error('Error during close head operation:', err)
+      setError('Failed to close head. Please try again.')
+      toast.error('Failed to close head')
+      setProcessing(false)
+      if (timeoutId) clearTimeout(timeoutId)
+      if (ws) ws.close()
+    }
+  }, [machine?.owner?.wallet_address, processing])
+
+  const fanoutHead = useCallback(async () => {
+    // Validate wallet connection
+    if (!machine?.owner?.wallet_address) {
+      setError('Wallet connection required. Please connect your wallet to fanout the head.')
+      toast.error('Wallet connection required')
+      return
+    }
+
+    // Validate head state is 'closed'
+    if (headState !== 'closed') {
+      setError('Head must be closed before fanout. Please close the head first.')
+      toast.error('Head must be closed first')
+      return
+    }
+
+    // Clear any previous errors
+    setError(null)
+    setProcessing(true)
+
+    const HYDRA_NODE_URL = 'ws://209.38.126.165:4001'
+    const TIMEOUT_MS = 10000
+
+    let ws: WebSocket | null = null
+    let timeoutId: NodeJS.Timeout | null = null
+
+    try {
+      // Create WebSocket connection
+      ws = new WebSocket(HYDRA_NODE_URL)
+
+      // Set up timeout
+      timeoutId = setTimeout(() => {
+        if (ws && ws.readyState !== WebSocket.CLOSED) {
+          ws.close()
+          setError('Operation timed out after 10 seconds')
+          toast.error('Operation timed out')
+          setProcessing(false)
+          console.error('Fanout head operation timed out')
+        }
+      }, TIMEOUT_MS)
+
+      // Handle WebSocket open event
+      ws.onopen = () => {
+        console.log('WebSocket connection established')
+        if (ws) {
+          // Send Fanout message
+          const fanoutMessage = { tag: 'Fanout' }
+          ws.send(JSON.stringify(fanoutMessage))
+          console.log('Fanout message sent:', fanoutMessage)
+          
+          // Update head state to 'fanout'
+          setHeadState('fanout')
+          toast.success('Fanout head request sent successfully')
+          
+          // Clean up
+          if (timeoutId) clearTimeout(timeoutId)
+          setProcessing(false)
+          ws.close()
+        }
+      }
+
+      // Handle WebSocket error event
+      ws.onerror = (event) => {
+        console.error('WebSocket error:', event)
+        setError('Failed to connect to Hydra node')
+        toast.error('Connection failed')
+        setProcessing(false)
+        if (timeoutId) clearTimeout(timeoutId)
+      }
+
+      // Handle WebSocket close event
+      ws.onclose = (event) => {
+        console.log('WebSocket connection closed:', event.code, event.reason)
+        if (timeoutId) clearTimeout(timeoutId)
+        
+        // Handle unexpected closures
+        if (!event.wasClean && processing) {
+          console.error('WebSocket closed unexpectedly')
+          setError('Connection closed unexpectedly')
+          toast.error('Connection closed unexpectedly')
+          setProcessing(false)
+        }
+      }
+
+    } catch (err) {
+      console.error('Error during fanout head operation:', err)
+      setError('Failed to fanout head. Please try again.')
+      toast.error('Failed to fanout head')
+      setProcessing(false)
+      if (timeoutId) clearTimeout(timeoutId)
+      if (ws) ws.close()
+    }
+  }, [machine?.owner?.wallet_address, headState, processing])
 
   const handleCopy = (text: string, field: string) => {
     navigator.clipboard.writeText(text)
@@ -215,7 +401,7 @@ export default function MachinePage() {
               <CardHeader>
                 <CardTitle className="text-white">Contract Balance</CardTitle>
                 <CardDescription className="text-gray-400">
-                  Amount of ALGOs stored in the contract
+                  Amount of ADA stored in the contract
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -272,6 +458,84 @@ export default function MachinePage() {
                     </div>
                   </div>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card className="glass-card border-gray-700">
+              <CardHeader>
+                <CardTitle className="text-white">Hydra Head Management</CardTitle>
+                <CardDescription className="text-gray-400">
+                  Manage the lifecycle of your Hydra head. Close the head to initiate settlement, then fanout to distribute the final state back to the Cardano main chain.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Head State Display */}
+                <div>
+                  <label className="text-gray-400 text-sm font-medium">Head State</label>
+                  <div className="flex items-center gap-2 mt-2">
+                    <Activity className={`w-5 h-5 ${
+                      headState === 'idle' ? 'text-gray-400' :
+                      headState === 'initializing' ? 'text-blue-400' :
+                      headState === 'open' ? 'text-emerald-400' :
+                      headState === 'closing' ? 'text-yellow-400' :
+                      headState === 'closed' ? 'text-orange-400' :
+                      'text-purple-400'
+                    }`} />
+                    <span className={`text-lg font-semibold ${
+                      headState === 'idle' ? 'text-gray-300' :
+                      headState === 'initializing' ? 'text-blue-300' :
+                      headState === 'open' ? 'text-emerald-300' :
+                      headState === 'closing' ? 'text-yellow-300' :
+                      headState === 'closed' ? 'text-orange-300' :
+                      'text-purple-300'
+                    }`}>
+                      {headState.charAt(0).toUpperCase() + headState.slice(1)}
+                    </span>
+                    {processing && (
+                      <Loader2 className="w-4 h-4 text-emerald-400 animate-spin ml-2" />
+                    )}
+                  </div>
+                </div>
+
+                {/* Error Message Display */}
+                {error && (
+                  <div className="flex items-start gap-2 p-3 bg-red-900/20 border border-red-700 rounded-lg">
+                    <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                    <p className="text-red-300 text-sm">{error}</p>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex gap-3">
+                  <Button
+                    onClick={closeHead}
+                    disabled={processing || (headState !== 'idle' && headState !== 'open')}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {processing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      'Close Head'
+                    )}
+                  </Button>
+                  <Button
+                    onClick={fanoutHead}
+                    disabled={processing || headState !== 'closed'}
+                    className="flex-1 bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {processing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      'Fanout Head'
+                    )}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>
