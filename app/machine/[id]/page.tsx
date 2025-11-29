@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ArrowLeft, Copy, Check, Loader2, AlertCircle, Activity } from "lucide-react"
 import { toast } from "sonner"
-import algosdk, { getApplicationAddress } from 'algosdk'
+import { BlockfrostProvider } from "@meshsdk/core"
 
-type HeadState = 'idle' | 'initializing' | 'open' | 'closing' | 'closed' | 'fanout'
+type HeadState = 'idle' | 'initial' | 'initializing' | 'open' | 'closing' | 'closed' | 'fanout'
 
 interface Machine {
   id: string
@@ -51,6 +51,8 @@ export default function MachinePage() {
           setMachine(data.machine)
           // Fetch contract balance after machine data is loaded
           await fetchContractBalance(data.machine.machine_contract_address)
+          // Fetch initial head state
+          await fetchHeadState()
         } else {
           console.error('Machine not found or invalid response:', data)
           toast.error("Machine not found")
@@ -70,27 +72,78 @@ export default function MachinePage() {
     }
   }, [params.id, router])
 
+  // Poll head state every 5 seconds to keep it updated
+  useEffect(() => {
+    if (!machine) return
+
+    const interval = setInterval(() => {
+      fetchHeadState()
+    }, 5000) // Poll every 5 seconds
+
+    return () => clearInterval(interval)
+  }, [machine])
+
   const fetchContractBalance = async (contractAddress: string) => {
     setBalanceLoading(true)
     try {
-      // Get the application address from the contract address
-      const appAddress = getApplicationAddress(parseInt(contractAddress))
+      // Use BlockfrostProvider from MeshSDK
+      const BLOCKFROST_API_KEY = process.env.NEXT_PUBLIC_BLOCKFROST_API_KEY || 'preprodFzYIfO6BdUE1PvHWIiekgYE1ixMa9XF9'
+      const provider = new BlockfrostProvider(BLOCKFROST_API_KEY)
       
-      // Fetch balance from Algorand testnet
-      const response = await fetch(`https://testnet-api.algonode.cloud/v2/accounts/${appAddress}`)
+      // Fetch account info which includes balance
+      const accountInfo = await provider.fetchAccountInfo(contractAddress)
       
-      if (!response.ok) {
-        throw new Error('Failed to fetch balance')
-      }
-
-      const data = await response.json()
-      const balanceInAlgos = data.amount / 1000000 // Convert microAlgos to Algos
-      setContractBalance(balanceInAlgos)
+      // Balance is returned in lovelace, convert to ADA (1 ADA = 1,000,000 lovelace)
+      const balanceInLovelace = parseInt(accountInfo.balance || '0')
+      const balanceInAda = balanceInLovelace / 1000000
+      
+      setContractBalance(balanceInAda)
     } catch (error) {
       console.error('Error fetching contract balance:', error)
       toast.error('Failed to fetch contract balance')
+      setContractBalance(null)
     } finally {
       setBalanceLoading(false)
+    }
+  }
+
+  const fetchHeadState = async () => {
+    try {
+      const response = await fetch('http://209.38.126.165:4001/head')
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch head state')
+      }
+
+      const data = await response.json()
+      console.log('Hydra head state response:', data)
+      
+      // Map the Hydra API response tag to our HeadState type
+      if (data.tag) {
+        const tag = data.tag.toLowerCase()
+        // Map common Hydra head states
+        if (tag === 'idle') {
+          setHeadState('idle')
+        } else if (tag === 'initial') {
+          setHeadState('initial')
+        } else if (tag === 'initializing') {
+          setHeadState('initializing')
+        } else if (tag === 'open') {
+          setHeadState('open')
+        } else if (tag === 'closed') {
+          setHeadState('closed')
+        } else if (tag === 'fanout') {
+          setHeadState('fanout')
+        } else {
+          // Default to idle for unknown states
+          console.warn('Unknown head state:', data.tag)
+          setHeadState('idle')
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching head state:', error)
+      // Don't show error toast for head state fetch failures
+      // Just keep the current state
     }
   }
 
@@ -136,14 +189,17 @@ export default function MachinePage() {
           ws.send(JSON.stringify(closeMessage))
           console.log('Close message sent:', closeMessage)
           
-          // Update head state to 'closing'
-          setHeadState('closing')
           toast.success('Close head request sent successfully')
           
           // Clean up
           if (timeoutId) clearTimeout(timeoutId)
           setProcessing(false)
           ws.close()
+          
+          // Fetch updated head state after a short delay
+          setTimeout(() => {
+            fetchHeadState()
+          }, 1000)
         }
       }
 
@@ -229,14 +285,17 @@ export default function MachinePage() {
           ws.send(JSON.stringify(fanoutMessage))
           console.log('Fanout message sent:', fanoutMessage)
           
-          // Update head state to 'fanout'
-          setHeadState('fanout')
           toast.success('Fanout head request sent successfully')
           
           // Clean up
           if (timeoutId) clearTimeout(timeoutId)
           setProcessing(false)
           ws.close()
+          
+          // Fetch updated head state after a short delay
+          setTimeout(() => {
+            fetchHeadState()
+          }, 1000)
         }
       }
 
@@ -415,7 +474,7 @@ export default function MachinePage() {
                       </div>
                     ) : (
                       <p className="text-2xl font-bold text-emerald-400">
-                        {contractBalance !== null ? `${contractBalance.toFixed(6)} ALGO` : 'Failed to load'}
+                        {contractBalance !== null ? `${contractBalance.toFixed(6)} ADA` : 'Failed to load'}
                       </p>
                     )}
                   </div>
@@ -475,6 +534,7 @@ export default function MachinePage() {
                   <div className="flex items-center gap-2 mt-2">
                     <Activity className={`w-5 h-5 ${
                       headState === 'idle' ? 'text-gray-400' :
+                      headState === 'initial' ? 'text-slate-400' :
                       headState === 'initializing' ? 'text-blue-400' :
                       headState === 'open' ? 'text-emerald-400' :
                       headState === 'closing' ? 'text-yellow-400' :
@@ -483,6 +543,7 @@ export default function MachinePage() {
                     }`} />
                     <span className={`text-lg font-semibold ${
                       headState === 'idle' ? 'text-gray-300' :
+                      headState === 'initial' ? 'text-slate-300' :
                       headState === 'initializing' ? 'text-blue-300' :
                       headState === 'open' ? 'text-emerald-300' :
                       headState === 'closing' ? 'text-yellow-300' :
@@ -509,7 +570,7 @@ export default function MachinePage() {
                 <div className="flex gap-3">
                   <Button
                     onClick={closeHead}
-                    disabled={processing || (headState !== 'idle' && headState !== 'open')}
+                    disabled={processing || (headState !== 'idle' && headState !== 'initial' && headState !== 'open')}
                     className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {processing ? (

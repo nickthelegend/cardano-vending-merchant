@@ -63,6 +63,7 @@
 
 ### State Colors
 - **Idle**: Gray
+- **Initial**: Slate (light gray)
 - **Initializing**: Blue
 - **Open**: Green/Emerald
 - **Closing**: Yellow
@@ -82,14 +83,16 @@
 - Clears when new operation starts
 
 ### Button States
-| Head State | Close Button | Fanout Button |
-|------------|--------------|---------------|
-| idle       | Enabled      | Disabled      |
-| open       | Enabled      | Disabled      |
-| closing    | Disabled     | Disabled      |
-| closed     | Disabled     | Enabled       |
-| fanout     | Disabled     | Disabled      |
-| Processing | Disabled     | Disabled      |
+| Head State   | Close Button | Fanout Button |
+|--------------|--------------|---------------|
+| idle         | Enabled      | Disabled      |
+| initial      | Enabled      | Disabled      |
+| initializing | Disabled     | Disabled      |
+| open         | Enabled      | Disabled      |
+| closing      | Disabled     | Disabled      |
+| closed       | Disabled     | Enabled       |
+| fanout       | Disabled     | Disabled      |
+| Processing   | Disabled     | Disabled      |
 
 ---
 
