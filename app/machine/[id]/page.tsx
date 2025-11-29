@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ArrowLeft, Copy, Check, Loader2, AlertCircle, Activity } from "lucide-react"
 import { toast } from "sonner"
 import { BlockfrostProvider } from "@meshsdk/core"
+import { useWallet } from "@meshsdk/react"
 
 type HeadState = 'idle' | 'initial' | 'initializing' | 'open' | 'closing' | 'closed' | 'fanout'
 
@@ -27,6 +28,7 @@ interface Machine {
 export default function MachinePage() {
   const params = useParams()
   const router = useRouter()
+  const { connected, wallet } = useWallet()
   const [machine, setMachine] = useState<Machine | null>(null)
   const [loading, setLoading] = useState(true)
   const [copiedField, setCopiedField] = useState<string | null>(null)
@@ -149,7 +151,7 @@ export default function MachinePage() {
 
   const closeHead = useCallback(async () => {
     // Validate wallet connection
-    if (!machine?.owner?.wallet_address) {
+    if (!connected || !wallet) {
       setError('Wallet connection required. Please connect your wallet to close the head.')
       toast.error('Wallet connection required')
       return
@@ -164,6 +166,7 @@ export default function MachinePage() {
 
     let ws: WebSocket | null = null
     let timeoutId: NodeJS.Timeout | null = null
+    let operationSuccessful = false
 
     try {
       // Create WebSocket connection
@@ -171,7 +174,7 @@ export default function MachinePage() {
 
       // Set up timeout
       timeoutId = setTimeout(() => {
-        if (ws && ws.readyState !== WebSocket.CLOSED) {
+        if (ws && ws.readyState !== WebSocket.CLOSED && !operationSuccessful) {
           ws.close()
           setError('Operation timed out after 10 seconds')
           toast.error('Operation timed out')
@@ -188,6 +191,9 @@ export default function MachinePage() {
           const closeMessage = { tag: 'Close' }
           ws.send(JSON.stringify(closeMessage))
           console.log('Close message sent:', closeMessage)
+          
+          // Mark operation as successful
+          operationSuccessful = true
           
           toast.success('Close head request sent successfully')
           
@@ -206,10 +212,13 @@ export default function MachinePage() {
       // Handle WebSocket error event
       ws.onerror = (event) => {
         console.error('WebSocket error:', event)
-        setError('Failed to connect to Hydra node')
-        toast.error('Connection failed')
-        setProcessing(false)
-        if (timeoutId) clearTimeout(timeoutId)
+        // Only show error if operation wasn't successful
+        if (!operationSuccessful) {
+          setError('Failed to connect to Hydra node')
+          toast.error('Connection failed')
+          setProcessing(false)
+          if (timeoutId) clearTimeout(timeoutId)
+        }
       }
 
       // Handle WebSocket close event
@@ -217,8 +226,8 @@ export default function MachinePage() {
         console.log('WebSocket connection closed:', event.code, event.reason)
         if (timeoutId) clearTimeout(timeoutId)
         
-        // Handle unexpected closures
-        if (!event.wasClean && processing) {
+        // Handle unexpected closures only if operation wasn't successful
+        if (!event.wasClean && !operationSuccessful && processing) {
           console.error('WebSocket closed unexpectedly')
           setError('Connection closed unexpectedly')
           toast.error('Connection closed unexpectedly')
@@ -234,11 +243,11 @@ export default function MachinePage() {
       if (timeoutId) clearTimeout(timeoutId)
       if (ws) ws.close()
     }
-  }, [machine?.owner?.wallet_address, processing])
+  }, [connected, wallet, processing])
 
   const fanoutHead = useCallback(async () => {
     // Validate wallet connection
-    if (!machine?.owner?.wallet_address) {
+    if (!connected || !wallet) {
       setError('Wallet connection required. Please connect your wallet to fanout the head.')
       toast.error('Wallet connection required')
       return
@@ -260,6 +269,7 @@ export default function MachinePage() {
 
     let ws: WebSocket | null = null
     let timeoutId: NodeJS.Timeout | null = null
+    let operationSuccessful = false
 
     try {
       // Create WebSocket connection
@@ -267,7 +277,7 @@ export default function MachinePage() {
 
       // Set up timeout
       timeoutId = setTimeout(() => {
-        if (ws && ws.readyState !== WebSocket.CLOSED) {
+        if (ws && ws.readyState !== WebSocket.CLOSED && !operationSuccessful) {
           ws.close()
           setError('Operation timed out after 10 seconds')
           toast.error('Operation timed out')
@@ -284,6 +294,9 @@ export default function MachinePage() {
           const fanoutMessage = { tag: 'Fanout' }
           ws.send(JSON.stringify(fanoutMessage))
           console.log('Fanout message sent:', fanoutMessage)
+          
+          // Mark operation as successful
+          operationSuccessful = true
           
           toast.success('Fanout head request sent successfully')
           
@@ -302,10 +315,13 @@ export default function MachinePage() {
       // Handle WebSocket error event
       ws.onerror = (event) => {
         console.error('WebSocket error:', event)
-        setError('Failed to connect to Hydra node')
-        toast.error('Connection failed')
-        setProcessing(false)
-        if (timeoutId) clearTimeout(timeoutId)
+        // Only show error if operation wasn't successful
+        if (!operationSuccessful) {
+          setError('Failed to connect to Hydra node')
+          toast.error('Connection failed')
+          setProcessing(false)
+          if (timeoutId) clearTimeout(timeoutId)
+        }
       }
 
       // Handle WebSocket close event
@@ -313,8 +329,8 @@ export default function MachinePage() {
         console.log('WebSocket connection closed:', event.code, event.reason)
         if (timeoutId) clearTimeout(timeoutId)
         
-        // Handle unexpected closures
-        if (!event.wasClean && processing) {
+        // Handle unexpected closures only if operation wasn't successful
+        if (!event.wasClean && !operationSuccessful && processing) {
           console.error('WebSocket closed unexpectedly')
           setError('Connection closed unexpectedly')
           toast.error('Connection closed unexpectedly')
@@ -330,7 +346,7 @@ export default function MachinePage() {
       if (timeoutId) clearTimeout(timeoutId)
       if (ws) ws.close()
     }
-  }, [machine?.owner?.wallet_address, headState, processing])
+  }, [connected, wallet, headState, processing])
 
   const handleCopy = (text: string, field: string) => {
     navigator.clipboard.writeText(text)

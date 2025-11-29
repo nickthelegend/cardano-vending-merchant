@@ -137,3 +137,29 @@
 - UI displays: "Initial" with slate color
 
 **Status:** ✅ Fixed
+
+
+## Issue 4: Wallet Connection Validation Not Working
+
+**Problem:** The "Wallet connection required" error was showing even when a wallet was connected in the browser.
+
+**Root Cause:**
+- Code was checking `machine?.owner?.wallet_address` from the database
+- This checks if the machine owner has a wallet address stored in the database
+- It doesn't check if a wallet is actually connected in the browser via wallet extension
+- User's wallet can be connected in browser but not stored in database
+
+**Fix Applied:**
+1. Added `import { useWallet } from "@meshsdk/react"`
+2. Added `const { connected, wallet } = useWallet()` to component
+3. Updated closeHead validation from `if (!machine?.owner?.wallet_address)` to `if (!connected || !wallet)`
+4. Updated fanoutHead validation from `if (!machine?.owner?.wallet_address)` to `if (!connected || !wallet)`
+5. Updated useCallback dependencies to use `connected, wallet` instead of `machine?.owner?.wallet_address`
+
+**How It Works Now:**
+- Checks if wallet is actually connected in the browser using MeshSDK's useWallet hook
+- `connected` is true when wallet extension is connected
+- `wallet` object is available when wallet is connected
+- Both must be present to allow operations
+
+**Status:** ✅ Fixed
